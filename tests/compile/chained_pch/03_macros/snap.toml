@@ -503,7 +503,7 @@ stdout = '''
   "result": {
     "name": "LIMIT",
     "kind": "Macro",
-    "symbol": "#39ec18f773a70e04",
+    "symbol": "#8b77108e7ddf922b",
     "references": [
       {
         "file": "${WS}/include/base.h",
@@ -549,7 +549,7 @@ stdout = '''
   "result": {
     "name": "MODE",
     "kind": "Macro",
-    "symbol": "#4f2a681222b66b22",
+    "symbol": "#f2c01932a05c2cac",
     "references": [
       {
         "file": "${WS}/include/extra.h",
@@ -583,7 +583,7 @@ stdout = '''
   "result": {
     "name": "SQUARE",
     "kind": "Macro",
-    "symbol": "#0ecacd3153849188",
+    "symbol": "#1f7192f9efe78536",
     "references": [
       {
         "file": "${WS}/include/base.h",
@@ -611,7 +611,7 @@ stdout = '''
   "result": {
     "name": "EXTRA_ONLY",
     "kind": "Macro",
-    "symbol": "#e1e89f38dd0b8165",
+    "symbol": "#54c0d45503ac5249",
     "references": [
       {
         "file": "${WS}/include/extra.h",
@@ -639,7 +639,7 @@ stdout = '''
   "result": {
     "name": "g",
     "kind": "Field",
-    "symbol": "#c2f89aea4b4b9fb8",
+    "symbol": "#96a0059bd0846620",
     "references": [
       {
         "file": "${WS}/include/guarded.h",
@@ -667,7 +667,7 @@ stdout = '''
   "result": {
     "name": "o",
     "kind": "Field",
-    "symbol": "#bf9cef49bf55e707",
+    "symbol": "#4871257042808f46",
     "references": [
       {
         "file": "${WS}/include/once.h",
@@ -702,7 +702,7 @@ stdout = '''
   "result": {
     "name": "LIMIT",
     "kind": "Macro",
-    "symbol": "#39ec18f773a70e04",
+    "symbol": "#8b77108e7ddf922b",
     "references": [
       {
         "file": "${WS}/include/base.h",
@@ -748,7 +748,7 @@ stdout = '''
   "result": {
     "name": "MODE",
     "kind": "Macro",
-    "symbol": "#4f2a681222b66b22",
+    "symbol": "#f2c01932a05c2cac",
     "references": [
       {
         "file": "${WS}/include/extra.h",
@@ -782,7 +782,7 @@ stdout = '''
   "result": {
     "name": "SQUARE",
     "kind": "Macro",
-    "symbol": "#0ecacd3153849188",
+    "symbol": "#1f7192f9efe78536",
     "references": [
       {
         "file": "${WS}/include/base.h",
@@ -810,7 +810,7 @@ stdout = '''
   "result": {
     "name": "EXTRA_ONLY",
     "kind": "Macro",
-    "symbol": "#e1e89f38dd0b8165",
+    "symbol": "#54c0d45503ac5249",
     "references": [
       {
         "file": "${WS}/include/extra.h",
@@ -838,7 +838,7 @@ stdout = '''
   "result": {
     "name": "g",
     "kind": "Field",
-    "symbol": "#c2f89aea4b4b9fb8",
+    "symbol": "#96a0059bd0846620",
     "references": [
       {
         "file": "${WS}/include/guarded.h",
@@ -866,7 +866,7 @@ stdout = '''
   "result": {
     "name": "o",
     "kind": "Field",
-    "symbol": "#bf9cef49bf55e707",
+    "symbol": "#4871257042808f46",
     "references": [
       {
         "file": "${WS}/include/once.h",
