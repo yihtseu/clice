@@ -3,7 +3,8 @@ name: clice
 # Promotes already-built, already-tested packages to a release. There is no
 # release build: every CI run on main packages the binaries its test suites
 # just validated (see test-platform.yml), and this workflow
-# only downloads those artifacts from the green run of the tagged commit,
+# only downloads those artifacts from the green run of the tagged commit
+# (or from `run_id`, the caller's own run, for a branch's release),
 # renames them to their asset names, attaches them to the release, and then
 # publishes the release. It also re-uploads the packages into the current run
 # so publish-vscode.yml can bundle them.
@@ -17,6 +18,10 @@ on:
       release_tag:
         type: string
         required: true
+      run_id:
+        description: "Run whose packages to promote; empty finds the tagged commit's green main run"
+        type: string
+        default: ""
 
 jobs:
   locate:
@@ -33,14 +38,17 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ inputs.release_tag }}
+          RUN_ID: ${{ inputs.run_id }}
         run: |
           # Resolve the tag itself rather than trusting GITHUB_SHA: a
           # nightly dispatch tags the commit it verified, which can lag the
           # branch tip captured when this run was triggered.
           SHA=$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)
-          RUN_ID=$(gh run list --repo "$GITHUB_REPOSITORY" --commit "$SHA" \
-            --workflow main --branch main --event push --status success \
-            --json databaseId -q '.[0].databaseId')
+          if [ -z "$RUN_ID" ]; then
+            RUN_ID=$(gh run list --repo "$GITHUB_REPOSITORY" --commit "$SHA" \
+              --workflow main --branch main --event push --status success \
+              --json databaseId -q '.[0].databaseId')
+          fi
           if [ -z "$RUN_ID" ]; then
             echo "::error::no green main run found for $TAG ($SHA) — releases only promote tested builds"
             exit 1
@@ -66,7 +74,7 @@ jobs:
             fi
           done
           if [ -n "$MISSING" ]; then
-            echo "::error::run $RUN_ID for $TAG is missing live package artifacts:$MISSING (path-filtered build, or expired after 30 days) — rerun that commit's main workflow first"
+            echo "::error::run $RUN_ID for $TAG is missing live package artifacts:$MISSING (path-filtered build, or expired after 30 days) — rerun that commit's build first"
             exit 1
           fi
           echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
@@ -97,7 +105,7 @@ jobs:
           else
             if [[ ! "$ACTUAL" =~ ^clice\ version\ ${MAJOR}\.${MINOR}\.[0-9]{8}\+g([0-9a-f]+)$ ]] \
               || [[ "$SHA" != "${BASH_REMATCH[1]}"* ]]; then
-              echo "::error::nightly release $TAG ($SHA) reported unexpected version '$ACTUAL'"
+              echo "::error::pre-release $TAG ($SHA) reported unexpected version '$ACTUAL'"
               exit 1
             fi
           fi
@@ -196,6 +204,8 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: package-clice.${{ matrix.triple }}.${{ matrix.ext }}
+          # The run may be the one that built the package.
+          overwrite: true
           path: |
             pkg/clice.tar.gz
             pkg/clice.zip

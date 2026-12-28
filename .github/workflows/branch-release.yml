@@ -1,0 +1,115 @@
+name: branch-release
+run-name: "branch-release: ${{ github.ref_name }}, ${{ inputs.name }}"
+
+# A branch that main does not take, released on its own: its head built and
+# tested as main's commits are, then tagged X.<odd>.YYYYMMDDHH-<name> and
+# published as a GitHub pre-release. The Marketplace, Open VSX and conda are
+# main's. By hand, with the branch as the ref.
+#
+# The tag has no `v`, which is what main.yml's tag trigger and nightly.yml
+# take for a release of main.
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: What the release is called after its version, e.g. reflection
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+jobs:
+  # Whatever would refuse the release, found before the build.
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Compute the version
+        id: version
+        env:
+          NAME: ${{ inputs.name }}
+        run: |
+          if [[ "$GITHUB_REF" != refs/heads/* || "$GITHUB_REF" == refs/heads/main ]]; then
+            echo "::error::$GITHUB_REF is not a branch beside main; main is released by nightly.yml and its v* tags"
+            exit 1
+          fi
+          if [[ ! "$NAME" =~ ^[a-z][a-z0-9-]*$ ]]; then
+            echo "::error::the name '$NAME' is not lowercase letters, digits and dashes"
+            exit 1
+          fi
+          # A tag makes its commit's workflows runnable, so GitHub refuses
+          # GITHUB_TOKEN a tag on a commit whose workflows are not main's.
+          git fetch -q --depth=1 origin main
+          if [ "$(git rev-parse HEAD:.github/workflows)" != "$(git rev-parse FETCH_HEAD:.github/workflows)" ]; then
+            echo "::error::the .github/workflows of $GITHUB_REF_NAME are not main's, and GITHUB_TOKEN cannot tag such a commit: merge main into the branch"
+            exit 1
+          fi
+          # workspace_status stamps a commit that modified VERSION, a merge
+          # of main's release commit too, with main's stable version.
+          if ! git diff --diff-filter=M --quiet HEAD~1 HEAD -- VERSION; then
+            echo "::error::the head of $GITHUB_REF_NAME modified VERSION, so its binaries would report main's stable version: push another commit"
+            exit 1
+          fi
+          IFS=. read -r MAJOR MINOR _ < VERSION
+          echo "tag=$MAJOR.$((MINOR | 1)).$(date -u +%Y%m%d%H)-$NAME" | tee -a "$GITHUB_OUTPUT"
+
+  test:
+    needs: prepare
+    uses: ./.github/workflows/test.yml
+
+  draft:
+    needs: [prepare, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Create tag and draft pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          # Run again, the job meets the tag it made.
+          if ! TAGGED=$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.sha 2> /dev/null); then
+            gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" --silent
+          elif [ "$TAGGED" != "$GITHUB_SHA" ]; then
+            echo "::error::$TAG is $TAGGED already, not $GITHUB_SHA"
+            exit 1
+          fi
+          URL="$GITHUB_SERVER_URL/$GH_REPO"
+          NOTES="Build of the branch \`$GITHUB_REF_NAME\` at $GITHUB_SHA, released apart from main ([changes]($URL/compare/main...$TAG), [build run]($URL/actions/runs/$GITHUB_RUN_ID))."
+          gh release view "$TAG" > /dev/null 2>&1 \
+            || gh release create "$TAG" --verify-tag --draft --prerelease --title "$TAG" --notes "$NOTES"
+          echo "$NOTES" >> "$GITHUB_STEP_SUMMARY"
+
+  clice:
+    needs: [prepare, draft]
+    permissions:
+      contents: write
+      actions: read
+    uses: ./.github/workflows/publish-clice.yml
+    with:
+      release_tag: ${{ needs.prepare.outputs.tag }}
+      run_id: ${{ github.run_id }}
+
+  vscode:
+    needs: [prepare, clice]
+    permissions:
+      contents: write
+    uses: ./.github/workflows/publish-vscode.yml
+    with:
+      source: package
+      release_tag: ${{ needs.prepare.outputs.tag }}
+      prerelease: true
+      registries: false

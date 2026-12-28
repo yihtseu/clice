@@ -25,6 +25,10 @@ on:
       prerelease:
         type: boolean
         default: false
+      # Off, the vsix go to the release alone.
+      registries:
+        type: boolean
+        default: true
 
 jobs:
   build-vscode:
@@ -202,6 +206,7 @@ jobs:
       # first listing, ykiko.clice-vscode. It says a name is taken only here,
       # at publish ("This extension display name is taken").
       - name: Publish to Marketplace
+        if: ${{ inputs.registries }}
         env:
           VSCE_PAT: ${{ secrets.VSCODE_EXTENSION }}
         run: |
@@ -238,7 +243,7 @@ jobs:
       # Runs even when the Marketplace step failed, so one registry's outage
       # never holds back the other; the job still ends red.
       - name: Publish to Open VSX
-        if: ${{ !cancelled() && steps.release-upload.outcome == 'success' }}
+        if: ${{ !cancelled() && inputs.registries && steps.release-upload.outcome == 'success' }}
         env:
           OVSX_PAT: ${{ secrets.UPLOAD_VSX_EXT }}
         run: |

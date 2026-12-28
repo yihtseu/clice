@@ -282,7 +282,9 @@ jobs:
 
   # Nightlies expire after 30 days, and only the newest 25 are kept: the Zed
   # extension reads only the first page (30) of the release list, which must
-  # still hold the newest stable release. Only odd-minor pre-releases are
+  # still hold the newest stable release. A branch's pre-releases
+  # (branch-release.yml, tags without `v`) take their places out of the 25
+  # and are pruned by hand. Only odd-minor pre-releases are
   # pruned; stable releases and their tags are never deleted.
   cleanup:
     needs: prepare
@@ -297,16 +299,20 @@ jobs:
         run: |
           CUTOFF=$(date -u -d '30 days ago' +%s)
           RANK=0
+          BRANCHES=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 200 \
+            --json tagName,isPrerelease,isDraft \
+            -q '[.[] | select(.isPrerelease and (.isDraft | not) and (.tagName | startswith("v") | not))] | length')
+          KEEP=$((BRANCHES < 24 ? 25 - BRANCHES : 1))
           gh release list --repo "$GITHUB_REPOSITORY" --limit 200 \
             --json tagName,isPrerelease,createdAt \
-            -q '.[] | select(.isPrerelease) | .tagName + " " + .createdAt' |
+            -q '.[] | select(.isPrerelease and (.tagName | startswith("v"))) | .tagName + " " + .createdAt' |
           sort -rV |
           while read -r TAG CREATED; do
             MINOR=$(echo "$TAG" | cut -d. -f2)
             case "$MINOR" in *[!0-9]* | "") continue ;; esac
             if [ $((MINOR % 2)) -eq 0 ]; then continue; fi
             RANK=$((RANK + 1))
-            if [ "$RANK" -gt 25 ] \
+            if [ "$RANK" -gt "$KEEP" ] \
               || [ "$(date -u -d "$CREATED" +%s)" -lt "$CUTOFF" ]; then
               echo "Pruning $TAG (created $CREATED, newest $RANK)"
               gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" \
