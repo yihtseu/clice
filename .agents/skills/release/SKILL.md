@@ -121,21 +121,18 @@ Every step that tags or publishes needs the maintainer's explicit approval first
 A branch that main does not take is released on its own by
 `branch-release.yml`, which needs the maintainer's approval like any release:
 
-`gh workflow run branch-release.yml --ref <branch> -f name=<name>`
+`gh workflow run branch-release.yml --ref <branch> -f tag=<tag>`
 
-It builds and tests the branch's head with `test.yml`, tags it
-`X.<odd>.YYYYMMDDHH-<name>` and publishes a GitHub pre-release with the
-packages, symbols and vsix of that same run; nothing goes to the Marketplace,
-Open VSX or conda. The tag has no `v`, so neither `main.yml`'s release path nor
-the nightly takes it for one of main's. The nightly does not prune these
-releases, and each one takes a place of the 25 pre-releases kept: delete the
-superseded ones by hand (`gh release delete <tag> --cleanup-tag`).
+The fork yihtseu/clice releases its branch `reflect` this way. `<tag>` is that
+of the newest clice-io/clice pre-release, `vX.<odd>.YYYYMMDDHH`: the two have
+one version. The run builds and tests the branch's head with `test.yml`, tags
+it and publishes a GitHub pre-release with the packages, symbols and vsix of
+that same run; nothing goes to the Marketplace, Open VSX or conda. The
+fork's nightly.yml stays disabled: it would release and prune under the same
+tags.
 
 - Merge main into the branch first: its `.github/workflows/` must be main's
   for `GITHUB_TOKEN` to tag it, which the run checks before building.
-- Zed's `pre-release` channel installs the newest pre-release of clice-io/clice
-  whatever its tag, so a branch release published there reaches those users
-  until the next nightly.
 - A branch that needs an xclang of its own names it itself: a `git_override`
   of the xclang prerelease's commit (`strip_prefix = "packages/bazel"`) in
   `MODULE.bazel`; prereleases are not on bazel.clice.io or conda.clice.io.

@@ -1,18 +1,19 @@
 name: branch-release
-run-name: "branch-release: ${{ github.ref_name }}, ${{ inputs.name }}"
+run-name: "branch-release: ${{ github.ref_name }}, ${{ inputs.tag }}"
 
 # A branch that main does not take, released on its own: its head built and
-# tested as main's commits are, then tagged X.<odd>.YYYYMMDDHH-<name> and
-# published as a GitHub pre-release. The Marketplace, Open VSX and conda are
-# main's. By hand, with the branch as the ref.
+# tested as main's commits are, then tagged and published as a GitHub
+# pre-release. The Marketplace, Open VSX and conda are main's. By hand, with
+# the branch as the ref.
 #
-# The tag has no `v`, which is what main.yml's tag trigger and nightly.yml
-# take for a release of main.
+# The tag is the one of the clice-io/clice pre-release it stands beside, in
+# this fork, whose own nightly is off. GITHUB_TOKEN makes it, which triggers
+# no main.yml.
 on:
   workflow_dispatch:
     inputs:
-      name:
-        description: What the release is called after its version, e.g. reflection
+      tag:
+        description: The clice-io/clice pre-release whose version it takes, e.g. v1.3.2026122108
         type: string
         required: true
 
@@ -34,17 +35,18 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
-      - name: Compute the version
+      - name: Check the version
         id: version
         env:
-          NAME: ${{ inputs.name }}
+          TAG: ${{ inputs.tag }}
         run: |
           if [[ "$GITHUB_REF" != refs/heads/* || "$GITHUB_REF" == refs/heads/main ]]; then
             echo "::error::$GITHUB_REF is not a branch beside main; main is released by nightly.yml and its v* tags"
             exit 1
           fi
-          if [[ ! "$NAME" =~ ^[a-z][a-z0-9-]*$ ]]; then
-            echo "::error::the name '$NAME' is not lowercase letters, digits and dashes"
+          IFS=. read -r MAJOR MINOR _ < VERSION
+          if [[ ! "$TAG" =~ ^v$MAJOR\.$((MINOR | 1))\.[0-9]{10}$ ]]; then
+            echo "::error::'$TAG' is not a pre-release of this tree's version, v$MAJOR.$((MINOR | 1)).YYYYMMDDHH"
             exit 1
           fi
           # A tag makes its commit's workflows runnable, so GitHub refuses
@@ -60,8 +62,7 @@ jobs:
             echo "::error::the head of $GITHUB_REF_NAME modified VERSION, so its binaries would report main's stable version: push another commit"
             exit 1
           fi
-          IFS=. read -r MAJOR MINOR _ < VERSION
-          echo "tag=$MAJOR.$((MINOR | 1)).$(date -u +%Y%m%d%H)-$NAME" | tee -a "$GITHUB_OUTPUT"
+          echo "tag=$TAG" | tee -a "$GITHUB_OUTPUT"
 
   test:
     needs: prepare
@@ -88,7 +89,7 @@ jobs:
             exit 1
           fi
           URL="$GITHUB_SERVER_URL/$GH_REPO"
-          NOTES="Build of the branch \`$GITHUB_REF_NAME\` at $GITHUB_SHA, released apart from main ([changes]($URL/compare/main...$TAG), [build run]($URL/actions/runs/$GITHUB_RUN_ID))."
+          NOTES="Not the clice-io release of this version: a build of the branch \`$GITHUB_REF_NAME\` at $GITHUB_SHA, released apart from main ([changes]($URL/compare/main...$TAG), [build run]($URL/actions/runs/$GITHUB_RUN_ID))."
           gh release view "$TAG" > /dev/null 2>&1 \
             || gh release create "$TAG" --verify-tag --draft --prerelease --title "$TAG" --notes "$NOTES"
           echo "$NOTES" >> "$GITHUB_STEP_SUMMARY"
